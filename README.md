@@ -8,8 +8,8 @@ Native macOS Quick Look Extension & Audio Analyzer for MP3 files with **Liquid G
 
 ### Installation
 1. Download and unzip **`big-freesteils-baba-mp3-analyzer-macOS.zip`**.
-2. Move `MyApp.app` (**big freesteils baba mp3 analyzer**) to your `/Applications` folder and open it once so macOS registers the Quick Look extension.
-3. Enable the extension in **System Settings → General → Login Items & Extensions → Quick Look** (if not enabled automatically).
+2. Move **`big freesteils baba mp3 analyzer.app`** to your `/Applications` folder and open it once so macOS registers the Quick Look extension.
+3. Enable **big freesteils baba mp3 analyzer** in **System Settings → General → Login Items & Extensions → Quick Look** (if not enabled automatically).
 4. Select any `.mp3` file in Finder:
    - **Finder Column Preview**: Displays the album cover with a centered Liquid Glass Play/Pause button.
    - **Spacebar (Quick Look)**: Opens the translucent player with auto-play, volume slider, playback speed selector, and the **Analyze Key & BPM** button.
