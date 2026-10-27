@@ -18,6 +18,7 @@ class PreviewViewController: NSViewController, QLPreviewingController {
     private var currentMetadata: MP3FileMetadata?
     private var currentAnalysis: MP3AnalysisResult?
     private var isAnalyzingDSP = false
+    private var analysisTask: Task<Void, Never>?
 
     override var nibName: NSNib.Name? {
         return NSNib.Name("PreviewViewController")
@@ -36,8 +37,16 @@ class PreviewViewController: NSViewController, QLPreviewingController {
         self.preferredContentSize = NSSize(width: 520, height: 290)
     }
 
+    override func viewDidDisappear() {
+        super.viewDidDisappear()
+        analysisTask?.cancel()
+        analysisTask = nil
+    }
+
     func preparePreviewOfFile(at url: URL) async throws {
         await MainActor.run {
+            self.analysisTask?.cancel()
+            self.analysisTask = nil
             self.currentMetadata = nil
             self.currentAnalysis = nil
             self.isAnalyzingDSP = false
@@ -51,7 +60,7 @@ class PreviewViewController: NSViewController, QLPreviewingController {
 
             await MainActor.run {
                 self.currentMetadata = meta
-                self.refreshView(isLoadingMetadata: false, errorMessage: nil)
+                self.startBackgroundAnalysis(for: meta)
             }
         } catch {
             await MainActor.run {
@@ -61,26 +70,32 @@ class PreviewViewController: NSViewController, QLPreviewingController {
     }
 
     @MainActor
-    private func triggerOnDemandAnalysis() {
-        guard let meta = currentMetadata, !isAnalyzingDSP else { return }
+    private func startBackgroundAnalysis(for meta: MP3FileMetadata) {
+        analysisTask?.cancel()
         isAnalyzingDSP = true
         refreshView(isLoadingMetadata: false, errorMessage: nil)
 
-        Task {
+        analysisTask = Task {
             do {
-                let result = try await Task.detached(priority: .userInitiated) {
+                let result = try await Task.detached(priority: .utility) {
                     try await MP3AudioAnalyzer.analyze(url: meta.fileURL, existingMetadata: meta)
                 }.value
+                guard !Task.isCancelled else { return }
 
                 await MainActor.run {
+                    guard self.currentMetadata?.fileURL == meta.fileURL else { return }
                     self.currentAnalysis = result
                     self.isAnalyzingDSP = false
                     self.refreshView(isLoadingMetadata: false, errorMessage: nil)
                 }
+            } catch is CancellationError {
+                return
             } catch {
+                guard !Task.isCancelled else { return }
                 await MainActor.run {
+                    guard self.currentMetadata?.fileURL == meta.fileURL else { return }
                     self.isAnalyzingDSP = false
-                    self.refreshView(isLoadingMetadata: false, errorMessage: error.localizedDescription)
+                    self.refreshView(isLoadingMetadata: false, errorMessage: nil)
                 }
             }
         }
@@ -101,7 +116,8 @@ class PreviewViewController: NSViewController, QLPreviewingController {
             errorMessage: errorMessage,
             autoPlayOnPreview: true,
             onAnalyzeRequested: { [weak self] in
-                self?.triggerOnDemandAnalysis()
+                guard let self, let meta = self.currentMetadata else { return }
+                self.startBackgroundAnalysis(for: meta)
             }
         )
     }

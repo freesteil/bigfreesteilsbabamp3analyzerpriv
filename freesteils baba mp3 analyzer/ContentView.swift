@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var isFileImporterPresented = false
     @State private var isTargetedForDrop = false
     @State private var selectedDemoPreset = 0
+    @State private var analysisTask: Task<Void, Never>?
 
     private let demoPresets: [(label: String, bpm: Double, rootPitchClass: Int, isMinor: Bool)] = [
         ("A Minor • 124 BPM (House)", 124.0, 9, true),
@@ -31,7 +32,9 @@ struct ContentView: View {
                     errorMessage: errorMessage,
                     autoPlayOnPreview: false,
                     onAnalyzeRequested: {
-                        triggerDSPAnalysis()
+                        if let meta = metadata {
+                            startBackgroundAnalysis(for: meta)
+                        }
                     }
                 )
 
@@ -120,6 +123,7 @@ struct ContentView: View {
     }
 
     private func loadFileMetadata(url: URL) {
+        analysisTask?.cancel()
         isLoadingMetadata = true
         isAnalyzingDSP = false
         errorMessage = nil
@@ -133,6 +137,7 @@ struct ContentView: View {
                 await MainActor.run {
                     self.metadata = meta
                     self.isLoadingMetadata = false
+                    self.startBackgroundAnalysis(for: meta)
                 }
             } catch {
                 await MainActor.run {
@@ -143,23 +148,27 @@ struct ContentView: View {
         }
     }
 
-    private func triggerDSPAnalysis() {
-        guard let meta = metadata, !isAnalyzingDSP else { return }
+    private func startBackgroundAnalysis(for meta: MP3FileMetadata) {
+        analysisTask?.cancel()
         isAnalyzingDSP = true
-        errorMessage = nil
 
-        Task {
+        analysisTask = Task {
             do {
-                let result = try await Task.detached(priority: .userInitiated) {
+                let result = try await Task.detached(priority: .utility) {
                     try await MP3AudioAnalyzer.analyze(url: meta.fileURL, existingMetadata: meta)
                 }.value
+                guard !Task.isCancelled else { return }
                 await MainActor.run {
+                    guard self.metadata?.fileURL == meta.fileURL else { return }
                     self.analysisResult = result
                     self.isAnalyzingDSP = false
                 }
+            } catch is CancellationError {
+                return
             } catch {
+                guard !Task.isCancelled else { return }
                 await MainActor.run {
-                    self.errorMessage = error.localizedDescription
+                    guard self.metadata?.fileURL == meta.fileURL else { return }
                     self.isAnalyzingDSP = false
                 }
             }
@@ -168,6 +177,7 @@ struct ContentView: View {
 
     private func loadDemoPreset(index: Int) {
         let preset = demoPresets[index]
+        analysisTask?.cancel()
         isLoadingMetadata = true
         isAnalyzingDSP = false
         errorMessage = nil
@@ -189,6 +199,7 @@ struct ContentView: View {
                 await MainActor.run {
                     self.metadata = meta
                     self.isLoadingMetadata = false
+                    self.startBackgroundAnalysis(for: meta)
                 }
             } catch {
                 await MainActor.run {

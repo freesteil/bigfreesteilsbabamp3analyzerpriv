@@ -174,12 +174,14 @@ nonisolated enum MP3AudioAnalyzer {
         }
 
         let decoded = try decodeAudioWindow(from: url)
+        try Task.checkCancellation()
 
         let bpmEstimate = detectBPM(
             samples: decoded.monoSamples,
             sampleRate: decoded.decimatedSampleRate,
             taggedBPM: meta.taggedBPM
         )
+        try Task.checkCancellation()
 
         let keyEstimate = detectMusicalKey(
             samples: decoded.monoSamples,

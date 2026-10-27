@@ -229,12 +229,18 @@ struct MP3PreviewView: View {
                             with: meta.fileURL,
                             shouldAutoPlay: autoPlayOnPreview && isSpacebarWindow
                         )
+                        if analysisResult == nil && !isAnalyzingDSP {
+                            onAnalyzeRequested?()
+                        }
                     }
                     .onChange(of: meta.fileURL) { _, newURL in
                         audioPlayer.configure(
                             with: newURL,
                             shouldAutoPlay: autoPlayOnPreview && isSpacebarWindow
                         )
+                        if analysisResult == nil && !isAnalyzingDSP {
+                            onAnalyzeRequested?()
+                        }
                     }
                     .onChange(of: isSpacebarWindow) { _, nowInSpacebarWindow in
                         if nowInSpacebarWindow && autoPlayOnPreview {
@@ -452,7 +458,7 @@ struct MP3PreviewView: View {
         .liquidGlassCapsule(interactive: true)
     }
 
-    // MARK: - Right Metadata & Liquid Glass Analyze Button
+    // MARK: - Right Metadata & Automatic Background Analysis Area
 
     private func rightMetadataAndAnalysisArea(for meta: MP3FileMetadata) -> some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -486,31 +492,14 @@ struct MP3PreviewView: View {
                 }
                 .padding(.top, 2)
             } else {
-                Button {
-                    onAnalyzeRequested?()
-                } label: {
-                    HStack(spacing: 6) {
-                        if isAnalyzingDSP {
-                            ProgressView()
-                                .controlSize(.small)
-                            Text("Analyzing…")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(0.88))
-                        } else {
-                            Image(systemName: "waveform")
-                                .font(.system(size: 11, weight: .medium))
-                            Text("Analyze Key & BPM")
-                                .font(.system(size: 12, weight: .medium))
-                                .lineLimit(1)
-                        }
-                    }
-                    .foregroundStyle(Color.white.opacity(0.92))
-                    .padding(.horizontal, 14)
-                    .frame(height: 30)
-                    .liquidGlassCapsule(interactive: true)
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Analyzing Key & BPM…")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.75))
+                        .lineLimit(1)
                 }
-                .buttonStyle(.plain)
-                .disabled(isAnalyzingDSP)
                 .padding(.top, 3)
             }
         }
